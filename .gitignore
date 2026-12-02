@@ -1,5 +1,19 @@
+
+# Python
 __pycache__/
-*.pyc
-.venv/
+*.py[cod]
+*.pyo
+
+# Virtual environments
 venv/
-.env
+.venv/
+env/
+
+# Build files
+dist/
+build/
+
+
+# Local databases
+*.db
+*.sqlite3
