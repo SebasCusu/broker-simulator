@@ -1,5 +1,6 @@
 import sqlite3
 import yfinance as yf
+import time
 
 # Database initialization
 conn = sqlite3.connect('broker_db')
@@ -137,7 +138,8 @@ def main():
                     print(f"\nBalance: {row[1]:.2f} USD | Shares: {row[2]}")
             
             elif choice == 5:
-                print("Exiting broker simulator bye!")
+                print("Closing broker simulator bye!")
+                time.sleep(2)
                 break
             
             else:
