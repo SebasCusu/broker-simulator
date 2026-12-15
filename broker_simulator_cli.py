@@ -1,157 +1,70 @@
-import sqlite3
-import yfinance as yf
-import time
-
-# Database initialization
-conn = sqlite3.connect('broker_db')
-cur = conn.cursor()
-
-# Schema for storing persistent user account state
-cur.execute("""
-    CREATE TABLE IF NOT EXISTS user_data (
-        id INTEGER PRIMARY KEY,
-        balance REAL,
-        shares INTEGER
-    )
-""")
-
-# Seed initial balance if database is completely new
-cur.execute("INSERT OR IGNORE INTO user_data (id, balance, shares) VALUES (1, 5000, 0)")
-conn.commit()
-
-
 class User:
-    def __init__(self, balance, shares):
+    """Represents a brokerage user with a cash balance and owned shares."""
+
+    def __init__(self, balance: float = 0, shares: float = 0):
+        # Store the user's current cash balance and number of shares
         self.balance = balance
         self.shares = shares
-    
-    def deposit(self, deposit_amount):
+
+    def deposit(self, deposit_amount) -> bool:
+        """Add cash to the user's balance. Returns True on success."""
+        # Reject zero or negative deposits
         if deposit_amount <= 0:
-            print("Invalid amount")
+            print("\nInvalid amount")
             return False
-        
+
+        # Increase the balance and confirm the deposit
         self.balance += deposit_amount
-        print(f"Successfully deposited: ${deposit_amount:.2f}")
-        
-        # Sync current state to database
-        cur.execute('''UPDATE user_data 
-                    SET balance = ?, shares = ? 
-                    WHERE id = 1''', (self.balance, self.shares))
-        conn.commit()
+        print(f"\nSuccessfully deposited: ${deposit_amount:.2f}")
         return True
-    
-    def buy_shares(self, price, buy_quantity):
+
+    def buy_shares(self, price, buy_quantity) -> bool:
+        """Buy a given quantity of shares at the given price."""
+        # Total cost of the purchase
         total_cost = price * buy_quantity
-        
+
+        # Reject zero or negative quantities
         if buy_quantity <= 0:
-            print("Invalid purchase quantity")
+            print("\nInvalid purchase quantity")
             return False
-        
+
+        # Check that the user has enough cash for the purchase
         if total_cost > self.balance:
-            print("Insufficient funds")
+            print("\nInsufficient funds")
             return False
-        
-        # Process transaction logic
+
+        # Apply the transaction: deduct cash and add shares
         self.balance -= total_cost
         self.shares += buy_quantity
-        print(f"Successfully bought {buy_quantity} shares")
-        
-        # Sync transaction updates to database
-        cur.execute('''UPDATE user_data 
-                    SET balance = ?, shares = ? 
-                    WHERE id = 1''', (self.balance, self.shares))
-        conn.commit()
+        print(f"\nSuccessfully bought {buy_quantity}")
         return True
-    
+
     def sell_shares(self, price, sell_quantity):
+        """Sell a given quantity of shares at the given price."""
+        # Total value of the sale
         total_cost = price * sell_quantity
-        
+
+        # Reject zero or negative quantities
         if sell_quantity <= 0:
             print("Invalid sale quantity")
             return False
-        
+
+        # Check that the user owns enough shares to sell
         if sell_quantity > self.shares:
             print("Insufficient shares")
             return False
-        
-        # Process transaction logic
+
+        # Apply the transaction: add cash and remove shares
         self.balance += total_cost
         self.shares -= sell_quantity
         print(f"Successfully sold {sell_quantity} shares")
-        
-        # Sync transaction updates to database
-        cur.execute('''UPDATE user_data 
-                    SET balance = ?, shares = ? 
-                    WHERE id = 1''', (self.balance, self.shares))
-        conn.commit()
         return True
 
 
 def display_menu():
+    """Print the available CLI menu options."""
     print("\n1: Deposit Cash")
     print("2: Buy Shares")
     print("3: Sell Shares")
     print("4: View Portfolio Data")
     print("5: Exit")
-
-
-def main():
-    # Load previously saved data to restore user session state
-    cur.execute("SELECT balance, shares FROM user_data WHERE id = 1")
-    row = cur.fetchone() 
-    
-    saved_balance = row[0]
-    saved_shares = row[1]
-    
-    # Instantiate user with persistent database values
-    user1 = User(saved_balance, saved_shares)
-
-    # Fetch dynamic real-time market data
-    ticker = "AAPL"
-    stock = yf.Ticker(ticker)
-    price = stock.fast_info["last_price"]
-    clean_price = round(price, 2)
-    
-    print(f"Loaded live price for {ticker}: ${clean_price}")
-    
-    while True:
-        try:
-            display_menu()
-            choice = int(input("Select an option: "))
-            
-            if choice == 1:
-                deposit_amount = float(input("Enter deposit amount: "))
-                user1.deposit(deposit_amount)
-            
-            elif choice == 2:
-                buy_quantity = int(input("How many shares do you want to buy?: "))
-                user1.buy_shares(clean_price, buy_quantity)
-            
-            elif choice == 3:
-                sell_quantity = int(input("How many shares do you want to sell?: "))
-                user1.sell_shares(clean_price, sell_quantity)
-            
-            elif choice == 4:
-                cur.execute("SELECT * FROM user_data")
-                rows = cur.fetchall()
-                for row in rows:
-                    print(f"\nBalance: {row[1]:.2f} USD | Shares: {row[2]}")
-            
-            elif choice == 5:
-                print("Closing broker simulator bye!")
-                time.sleep(2)
-                break
-            
-            else:
-                print("Invalid option")
-                
-        except ValueError:
-            # Trap non-integer inputs to prevent menu crashes
-            print("Only integers allowed in menu selection")
-
-
-if __name__ == "__main__":
-    main()
-
-# Clean up resources before exiting application
-conn.close()
